@@ -13,16 +13,25 @@ const cambia = (tablas, f) => new Promise((s, n) => { const x = bd.transaction(t
 const avisa = t => { $('aviso').textContent = t || ''; };
 const ver = p => { for (const i of ['p-crear', 'p-abrir', 'p-dentro']) $(i).hidden = i !== p; };
 // ---- el repaso del día: lo bueno, lo mejorable, mañana ----
-let paso = 1; const PIDE = ['', '¿Qué ha ido bien hoy?', '¿Qué podría haber ido mejor?', '¿Qué harás mejor mañana?', 'Buenas noches.'];
+let paso = 1; const PIDE = ['', '¿Qué ha ido bien hoy?', '¿Qué podría haber ido mejor?', '¿Qué te preocupa?', '¿Qué harás mejor mañana?', 'Buenas noches.'];
 function guia(p) { paso = p; $('guia').hidden = !p || !llaves.claude; $('pide').textContent = PIDE[p] || ''; [...$('pasos').children].forEach((e, i) => { e.className = i + 1 < p ? 'hecho' : i + 1 === p ? 'ahora' : ''; if (i + 1 === p) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); }); }
+// ---- lo que te preocupa: vive en la nota donde salió (n.sigue), así va cifrado y entra en la copia ----
+let foco = ''; const codigo = id => id.slice(0, 4), hace = t => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d < 1 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; };
+async function asuntos(k) { const l = []; for (const r of await todo('notas')) try { const n = await K.descifrarObj(k, r); if (n.sigue) l.push({ id: r.id, que: n.sigue, t: n.sigueT || n.t }); } catch {} return l.sort((a, b) => a.t - b.t); }
+async function apunta(k, id, que) { const r = await lee('notas', id); if (!r) return; const n = await K.descifrarObj(k, r); if (que) { n.sigue = que; n.sigueT = Date.now(); } else { delete n.sigue; delete n.sigueT; } await cambiaNota(k, id, n); return n; }
+async function pintaAsuntos(k) {
+  const l = await asuntos(k); if (key !== k) return; $('temas').hidden = !l.length; $('temas-l').replaceChildren(...l.map(({ id, que, t }) => {
+    const d = document.createElement('div'), p = document.createElement('p'), s = document.createElement('small'); d.className = 'tema'; p.textContent = que; s.textContent = 'Última vez: ' + hace(t);
+    d.append(p, s, boton('Hablar de esto', () => { if (grab) return; foco = id; if (llaves.claude) guia(3); graba(); }), boton('Ya está', async () => { const n = await apunta(k, id, ''); if (key !== k) return; if (n && cual(id) && !enCola.has(id)) pon(id, n); await pintaAsuntos(k); avisa('Quitado del seguimiento. La nota sigue guardada.'); })); return d; }));
+}
 const limpia = () => { document.querySelectorAll('input,textarea').forEach(e => e.value = ''); $('lista').replaceChildren(); urls.forEach(URL.revokeObjectURL); urls = []; document.querySelectorAll('details').forEach(d => { d.open = false; }); };
-function cierra(t) { if (!key) return; $('cancelar').hidden = true; $('cerrar').hidden = false; key = null; llaves = {}; charla = []; guia(0); corte.abort(); corte = new AbortController(); calla(); voces.clear(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
+function cierra(t) { if (!key) return; $('cancelar').hidden = true; $('cerrar').hidden = false; key = null; llaves = {}; charla = []; guia(0); foco = ''; $('temas-l').replaceChildren(); $('temas').hidden = true; corte.abort(); corte = new AbortController(); calla(); voces.clear(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
 async function entra(k) { key = k; limpia(); fallos = 0; try { const r = await lee('cofre', 'llaves'); if (r) { const l = await K.descifrarObj(k, r); if (key === k) llaves = l; } } catch {} if (key !== k) return; pintaLlaves(); $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); guia(charla.length ? paso : 1); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); }
 async function pinta() {
   const k = key; if (!k) return; const filas = [], rotas = [];
   for (const r of await todo('notas')) { try { filas.push([r.id, await K.descifrarObj(k, r)]); } catch { rotas.push(r.id); } }
   if (key !== k) return; // se ha cerrado mientras leía
-  filas.sort((a, b) => b[1].t - a[1].t); $('lista').replaceChildren(...filas.map(([id, n]) => ficha(id, n)));
+  filas.sort((a, b) => b[1].t - a[1].t); $('lista').replaceChildren(...filas.map(([id, n]) => ficha(id, n))); await pintaAsuntos(k); if (key !== k) return;
   for (const [id, n] of [...filas].reverse()) if (n.audio && !n.texto && !llaves.google) { procesa(id, k); pon(id, n); }
   if (rotas.length) avisa('Hay ' + rotas.length + ' notas que no se pueden leer.');
 }
@@ -36,17 +45,18 @@ function ficha(id, n) {
   if (n.audio && !n.texto && !enCola.has(id)) a.append(boton('Pasar a texto', () => { permiso = true; procesa(id, key); pon(id, n); }));
   s.textContent = 'Opciones'; o.append(s);
   if (n.audio) o.append(boton('Escuchar', async e => { const b = e.target, k = key, r = await lee('audios', id); if (!k || !r) return; const d = await K.descifrar(k, r); if (key !== k) return; const u = URL.createObjectURL(new Blob([d], { type: n.audio })); urls.push(u); const x = document.createElement('audio'); x.controls = true; x.src = u; b.replaceWith(x); x.play().catch(() => {}); }));
+  if (n.texto && !n.sigue) o.append(boton('Me preocupa: dar seguimiento', async () => { const k = key, m = await apunta(k, id, n.texto.length > 90 ? n.texto.slice(0, 90).trim() + '…' : n.texto); if (key !== k || !m) return; pon(id, m); await pintaAsuntos(k); avisa('Apuntado. Te preguntará por esto otra noche.'); }));
   if (n.texto) o.append(boton('Corregir', () => corrige(id, n, a, p)));
   if (n.audio && n.texto) { o.append(boton('Volver a pasar a texto', () => { permiso = true; procesa(id, key, true); }));
     o.append(dosVeces('Borrar solo el audio', async () => { const k = key, m = { ...n }; delete m.audio; delete m.seg; await cambiaNota(k, id, m, true); if (key === k) pon(id, m); })); }
-  o.append(dosVeces('Borrar', async () => { await cambia(['notas', 'audios'], t => { t('notas').delete(id); t('audios').delete(id); }); cual(id)?.remove(); }));
+  o.append(dosVeces('Borrar', async () => { await cambia(['notas', 'audios'], t => { t('notas').delete(id); t('audios').delete(id); }); cual(id)?.remove(); if (key) await pintaAsuntos(key); }));
   a.append(o); return a;
 }
 const pon = (id, n) => { const v = cual(id); if (v) v.replaceWith(ficha(id, n)); else $('lista').prepend(ficha(id, n)); };
 function dosVeces(t, f) { let seguro = 0; const b = boton(t, async () => { if (!seguro) { seguro = 1; b.textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { seguro = 0; b.textContent = t; }, 4000); return; } await f(); }); return b; }
 function corrige(id, n, a, p) {
   if (a.querySelector('textarea')) return; const k = key, e = document.createElement('textarea'), l = document.createElement('label'); e.id = 'rev-' + id; l.htmlFor = e.id; l.textContent = 'Corrige lo que haga falta'; e.value = n.texto; e.rows = 8; e.spellcheck = false; e.autocomplete = 'off';
-  p.after(l, e, boton('Guardar', async () => { const v = e.value.trim(); if (!v || key !== k) return; const m = { ...n, texto: v }; await cambiaNota(k, id, m); if (key === k) pon(id, m); })); e.focus();
+  p.after(l, e, boton('Guardar', async () => { const v = e.value.trim(); if (!v || key !== k) return; const v0 = await lee('notas', id); if (!v0) return; const m = { ...await K.descifrarObj(k, v0), texto: v }; await cambiaNota(k, id, m); if (key === k) pon(id, m); })); e.focus();
 }
 // Solo cambia la nota si sigue existiendo: así no reaparece una que se haya borrado mientras tanto.
 async function cambiaNota(k, id, n, sinAudio) { const r = await K.cifrarObj(k, id, n); await cambia(['notas', 'audios'], t => { t('notas').get(id).onsuccess = e => { if (!e.target.result) return; t('notas').put(r); if (sinAudio) t('audios').delete(id); }; }); }
@@ -91,8 +101,11 @@ async function pasa(id, k, otraVez) {
       if (key !== k) return; if (!texto) { estado[id] = 'No he entendido nada. El audio sigue guardado.'; return; }
       const m = { ...n, texto }; delete m.ella; delete m.medita; await cambiaNota(k, id, m); n = m; delete estado[id]; }
     if (!nuevas.has(id) || !llaves.claude) return; tarea = 'contestarte';
-    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], crudo = await contesta(llaves.claude, c, corte.signal); if (key !== k) return; const d = separa(crudo), ella = d.texto; if (!ella) throw new Error('Claude no ha contestado nada');
-    charla = [...charla, { yo: n.texto, ella: crudo }]; fin = d.fin; if (fin) guia(4); else if (d.paso) guia(d.paso); const m = { ...n, ella }; if (d.medita) m.medita = d.medita; await cambiaNota(k, id, m); n = m; delete estado[id]; if (llaves.google && cual(id)) voz = ella;
+    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], l = await asuntos(k), crudo = await contesta(llaves.claude, c, corte.signal, l.map(a => '- Código ' + codigo(a.id) + ' (última vez: ' + hace(a.t) + '): ' + a.que + (a.id === foco ? ' ← Acaba de elegir hablar de este: ve directo a él.' : '')).join('\n')); foco = ''; if (key !== k) return; const d = separa(crudo), ella = d.texto; if (!ella) throw new Error('Claude no ha contestado nada');
+    charla = [...charla, { yo: n.texto, ella: crudo }]; fin = d.fin; if (fin) guia(5); else if (d.paso) guia(d.paso); const m = { ...n, ella }; if (d.medita) m.medita = d.medita;
+    for (const [q, que] of d.seguir) { const a = l.find(a => codigo(a.id) === q); if (a) await apunta(k, a.id, que); else if (q === 'nuevo') { m.sigue = que; m.sigueT = Date.now(); } }
+    for (const q of d.resuelto) { const a = l.find(a => codigo(a.id) === q); if (a) await apunta(k, a.id, ''); }
+    if (key !== k) return; await cambiaNota(k, id, m); n = m; delete estado[id]; if (d.seguir.length || d.resuelto.length) await pintaAsuntos(k); if (llaves.google && cual(id)) voz = ella;
   } catch (x) { if (key === k) { delete estado[id]; const m = 'No he podido ' + tarea + '. (' + String(x.message).slice(0, 80) + ')'; estado[id] = n?.texto ? n.texto + '\n\n⚠️ ' + m : m + ' El audio sigue guardado.'; } }
   finally { luz?.release?.().catch(() => {}); if (key === k) { ultimo = Date.now(); enCola.delete(id); nuevas.delete(id); if (n && cual(id)) pon(id, n); } }
   if (voz) suena(id, voz, k, fin);

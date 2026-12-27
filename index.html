@@ -14,13 +14,14 @@
 <label for="copia" class="enlace">Tengo una copia guardada</label><input id="copia" type="file" accept=".json,application/json"></section>
 <section id="p-abrir" hidden><h1>Notas</h1><form id="f-abrir"><label for="c0">Clave</label><input id="c0" type="password" autocomplete="off" required><button class="p">Abrir</button></form></section>
 <section id="p-dentro" hidden><header><h1 id="hoy"></h1><button id="cerrar">Salir</button></header>
-<div id="guia" hidden><ol id="pasos"><li>Lo bueno</li><li>Lo mejorable</li><li>Mañana</li></ol><p id="pide"></p></div>
+<div id="guia" hidden><ol id="pasos"><li>Lo bueno</li><li>Lo mejorable</li><li>Lo que me preocupa</li><li>Mañana</li></ol><p id="pide"></p></div>
 <button id="grabar"><span id="g-t">Hablar</span><span id="g-r"></span></button>
 <button id="cancelar" hidden>Cancelar</button>
 <details><summary>Prefiero escribir</summary><form id="f-nota"><label for="texto">Escribe aquí</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Enviar</button></form></details>
+<section id="temas" hidden><h2>Lo que me preocupa</h2><div id="temas-l"></div></section>
 <div id="lista"></div>
 <details><summary>Ajustes</summary><label class="fila"><input id="manos" type="checkbox"> Manos libres: enviar cuando me callo y seguir la charla</label><button id="exportar">Guardar una copia cifrada</button>
-<form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto) para contestarte. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
+<form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto y los asuntos que sigues) para contestarte. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
 <label for="l-claude">Clave de Claude</label><input id="l-claude" type="password" autocomplete="off" placeholder="sk-ant-…"><label for="l-google">Clave de Google</label><input id="l-google" type="password" autocomplete="off"><button>Guardar claves</button><button type="button" id="quita-llaves">Quitar las claves</button></form>
 <form id="f-cambiar"><label for="k0">Clave actual</label><input id="k0" type="password" autocomplete="off" required><label for="k1">Clave nueva</label><input id="k1" type="password" autocomplete="new-password" required minlength="8"><label for="k2">Repítela</label><input id="k2" type="password" autocomplete="new-password" required><button>Cambiar la clave</button></form></details></section>
 <p id="aviso" role="status"></p></main>
