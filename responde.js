@@ -18,7 +18,7 @@ export async function escucha(clave, bytes, tipo, corte) {
   const j = await google(clave, { model: 'gemini-transcribe-1', input: [{ type: 'audio', data: a64(bytes), mime_type: (tipo || 'audio/webm').split(';')[0] }], generation_config: { transcription_config: { language_codes: ['es-ES'] } } }, corte);
   return trozos(j, 'text').map(c => c.text).join(' ').trim();
 }
-export const MEDITACIONES = { dormir: ['Cierra el día en paz (12 min)', 'h46vY1Z0Bx0'], estres: ['Nada te turbe (4 min)', 'NWBZABK-euU'], venid: ['Venid a mí (8 min)', 'iVwLYDsF9co'], pensamientos: ['No todo lo que piensas es verdad (11 min)', 'FAmE9sopwSw'], manana: ['Meditación de la mañana (10 min)', 'xQTbClAFzQc'], pasear: ['Aquí y ahora, para pasear (12 min)', 'x_4V1F983To'], ladron: ['El ladrón y la luna (15 min)', 'CWIx9V6QMbc'] };
+export const MEDITACIONES = { dormir: ['Cierra el día en paz (12 min)', '7EeT925EtJk'], estres: ['Nada te turbe (4 min)', 'NWBZABK-euU'], venid: ['Venid a mí (8 min)', 'iVwLYDsF9co'], pensamientos: ['No todo lo que piensas es verdad (11 min)', 'FAmE9sopwSw'], manana: ['Meditación de la mañana (10 min)', 'xQTbClAFzQc'], pasear: ['Aquí y ahora, para pasear (12 min)', 'x_4V1F983To'], ladron: ['El ladrón y la luna (15 min)', 'CWIx9V6QMbc'] };
 // Separa lo que se dice de las marcas finales ([paso 2], [fin dormir], [seguir nuevo: …]), que nunca se enseñan ni se leen en voz alta.
 export function separa(t) {
   const M = /\[\s*(paso|fin|seguir|resuelto)\b\s*([^\]\n]*)\]/gi, s = { texto: t.replace(M, '').trim(), fin: false, paso: 0, medita: '', seguir: [], resuelto: [] };
