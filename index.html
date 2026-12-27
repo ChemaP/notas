@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>Notas</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; media-src blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; media-src blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#1b1530">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono.svg"><link rel="stylesheet" href="estilo.css"></head><body>
 <main>
@@ -18,6 +18,8 @@
 <details><summary>Prefiero escribir</summary><form id="f-nota"><label for="texto">Escribe aquí</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Enviar</button></form></details>
 <div id="lista"></div>
 <details><summary>Ajustes</summary><label class="fila"><input id="manos" type="checkbox"> Manos libres: escuchar al abrir y enviar cuando me callo</label><button id="exportar">Guardar una copia cifrada</button>
+<form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto) para contestarte. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
+<label for="l-claude">Clave de Claude</label><input id="l-claude" type="password" autocomplete="off" placeholder="sk-ant-…"><label for="l-google">Clave de Google</label><input id="l-google" type="password" autocomplete="off"><button>Guardar claves</button><button type="button" id="quita-llaves">Quitar las claves</button></form>
 <form id="f-cambiar"><label for="k0">Clave actual</label><input id="k0" type="password" autocomplete="off" required><label for="k1">Clave nueva</label><input id="k1" type="password" autocomplete="new-password" required minlength="8"><label for="k2">Repítela</label><input id="k2" type="password" autocomplete="new-password" required><button>Cambiar la clave</button></form></details></section>
 <p id="aviso" role="status"></p></main>
 <script type="module" src="app.js"></script></body></html>

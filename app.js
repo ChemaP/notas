@@ -1,6 +1,8 @@
 import * as K from './cofre.js';
 import { transcribe, cancela, hayModelo, ocupado } from './voz.js';
+import { escucha, contesta, habla } from './responde.js';
 const $ = i => document.getElementById(i), MAX_MIN = 20;
+let llaves = {}, corte = new AbortController(), charla = [], sonando = null;
 let bd, key = null, grab = null, urls = [], fallos = 0;
 // ---- base de datos (solo guarda cosas cifradas) ----
 const pide = r => new Promise((s, n) => { r.onsuccess = () => s(r.result); r.onerror = () => n(r.error); });
@@ -11,14 +13,14 @@ const cambia = (tablas, f) => new Promise((s, n) => { const x = bd.transaction(t
 const avisa = t => { $('aviso').textContent = t || ''; };
 const ver = p => { for (const i of ['p-crear', 'p-abrir', 'p-dentro']) $(i).hidden = i !== p; };
 const limpia = () => { document.querySelectorAll('input,textarea').forEach(e => e.value = ''); $('lista').replaceChildren(); urls.forEach(URL.revokeObjectURL); urls = []; document.querySelectorAll('details').forEach(d => { d.open = false; }); };
-function cierra(t) { if (!key) return; key = null; cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
-async function entra(k) { key = k; limpia(); fallos = 0; $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); if (key === k && !document.hidden && manos() && !grab) graba(); }
+function cierra(t) { if (!key) return; key = null; llaves = {}; charla = []; corte.abort(); corte = new AbortController(); calla(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
+async function entra(k) { key = k; limpia(); fallos = 0; try { const r = await lee('cofre', 'llaves'); if (r) { const l = await K.descifrarObj(k, r); if (key === k) llaves = l; } } catch {} if (key !== k) return; pintaLlaves(); $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); if (key === k && !document.hidden && manos() && !grab) graba(); }
 async function pinta() {
   const k = key; if (!k) return; const filas = [], rotas = [];
   for (const r of await todo('notas')) { try { filas.push([r.id, await K.descifrarObj(k, r)]); } catch { rotas.push(r.id); } }
   if (key !== k) return; // se ha cerrado mientras leía
   filas.sort((a, b) => b[1].t - a[1].t); $('lista').replaceChildren(...filas.map(([id, n]) => ficha(id, n)));
-  for (const [id, n] of [...filas].reverse()) if (n.audio && !n.texto) { procesa(id, k); pon(id, n); }
+  for (const [id, n] of [...filas].reverse()) if (n.audio && !n.texto && !llaves.google) { procesa(id, k); pon(id, n); }
   if (rotas.length) avisa('Hay ' + rotas.length + ' notas que no se pueden leer.');
 }
 const boton = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
@@ -26,13 +28,13 @@ const cual = id => document.querySelector('[data-id="' + id + '"]');
 function ficha(id, n) {
   const a = document.createElement('article'), h = document.createElement('h2'), p = document.createElement('p'), o = document.createElement('details'), s = document.createElement('summary'); a.dataset.id = id;
   h.textContent = new Date(n.t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  p.textContent = estado[id] || n.texto || 'Grabación de ' + reloj(n.seg || 0) + '.'; a.append(h, p);
+  p.textContent = estado[id] || n.texto || 'Grabación de ' + reloj(n.seg || 0) + '.'; a.append(h, p); if (n.ella) { const q = document.createElement('p'); q.className = 'ella'; q.textContent = n.ella; a.append(q); if (llaves.google) a.append(boton(sonando?.id === id ? 'Parar' : 'Escuchar respuesta', () => sonando?.id === id ? calla() : di(id, n.ella, key))); } else if (n.texto && llaves.claude && !enCola.has(id)) a.append(boton('Contéstame', () => { procesa(id, key, false, true); }));
   if (n.audio && !n.texto && !enCola.has(id)) a.append(boton('Pasar a texto', () => { permiso = true; procesa(id, key); pon(id, n); }));
   s.textContent = 'Opciones'; o.append(s);
   if (n.audio) o.append(boton('Escuchar', async e => { const b = e.target, k = key, r = await lee('audios', id); if (!k || !r) return; const d = await K.descifrar(k, r); if (key !== k) return; const u = URL.createObjectURL(new Blob([d], { type: n.audio })); urls.push(u); const x = document.createElement('audio'); x.controls = true; x.src = u; b.replaceWith(x); x.play().catch(() => {}); }));
   if (n.texto) o.append(boton('Corregir', () => corrige(id, n, a, p)));
   if (n.audio && n.texto) { o.append(boton('Volver a pasar a texto', () => { permiso = true; procesa(id, key, true); }));
-    o.append(dosVeces('Borrar solo el audio', async () => { const k = key, m = { t: n.t, texto: n.texto }; await cambiaNota(k, id, m, true); if (key === k) pon(id, m); })); }
+    o.append(dosVeces('Borrar solo el audio', async () => { const k = key, m = { ...n }; delete m.audio; delete m.seg; await cambiaNota(k, id, m, true); if (key === k) pon(id, m); })); }
   o.append(dosVeces('Borrar', async () => { await cambia(['notas', 'audios'], t => { t('notas').delete(id); t('audios').delete(id); }); cual(id)?.remove(); }));
   a.append(o); return a;
 }
@@ -48,17 +50,33 @@ async function guarda(k, n, audio) { const id = crypto.randomUUID(), r = await K
 // ---- voz a texto, sola y por orden ----
 const estado = {}, enCola = new Set(); let turno = Promise.resolve(), permiso = false;
 function dice(id, m) { estado[id] = m; const p = cual(id)?.querySelector('p'); if (p) p.textContent = m; }
-function procesa(id, k, otraVez) { if (enCola.has(id)) return; enCola.add(id); dice(id, 'Un momento…'); turno = turno.then(() => pasa(id, k, otraVez)).catch(() => {}); }
+// ---- la voz de ella ----
+const altavoz = new Audio();
+function calla() { const s = sonando; sonando = null; altavoz.pause(); if (s) { URL.revokeObjectURL(s.u); s.fin(); const b = [...(cual(s.id)?.querySelectorAll('button') || [])].find(x => x.textContent === 'Parar'); if (b) b.textContent = 'Escuchar respuesta'; } }
+async function di(id, texto, k) {
+  calla(); avisa('Preparando la voz…'); let d; try { d = await habla(llaves.google, texto, corte.signal); } catch (x) { if (key === k && x.message !== 'CANCELADO') avisa(x.message + '. La respuesta está escrita.'); return false; } if (key !== k) return false; if (grab) { avisa(''); return false; }
+  avisa(''); let fin; const acaba = new Promise(s => { fin = s; }), u = URL.createObjectURL(new Blob([d], { type: 'audio/wav' })); sonando = { id, u, fin };
+  const b = [...(cual(id)?.querySelectorAll('button') || [])].find(x => x.textContent === 'Escuchar respuesta'); if (b) b.textContent = 'Parar';
+  let entera = false; altavoz.onended = () => { entera = true; calla(); }; altavoz.onerror = () => calla(); altavoz.src = u; try { await altavoz.play(); } catch { calla(); avisa('Pulsa «Escuchar respuesta» para oírla.'); return false; } await acaba; ultimo = Date.now(); return entera;
+}
+const nuevas = new Set();
+function procesa(id, k, otraVez, responde) { if (responde) nuevas.add(id); if (enCola.has(id)) return; enCola.add(id); dice(id, 'Un momento…'); turno = turno.then(() => pasa(id, k, otraVez)).catch(() => {}); }
 async function pasa(id, k, otraVez) {
-  if (key !== k) return; let n, luz;
+  if (key !== k) return; let n, luz, voz, paso = 'pasarlo a texto';
   try {
-    const r = await lee('notas', id); if (!r) return; n = await K.descifrarObj(k, r); if (!n.audio || (n.texto && !otraVez)) { delete estado[id]; return; }
-    if (!permiso && !await hayModelo()) { estado[id] = 'Guardado. La primera vez hay que descargar unos 95 MB para pasarlo a texto. Mejor con wifi.'; return; }
+    const r = await lee('notas', id); if (!r) return; n = await K.descifrarObj(k, r); const toca = !n.texto || otraVez; if (toca && !n.audio) { delete estado[id]; return; }
+    if (toca && !llaves.google && !permiso && !await hayModelo()) { estado[id] = 'Guardado. La primera vez hay que descargar unos 95 MB para pasarlo a texto. Mejor con wifi.'; return; }
     try { luz = await navigator.wakeLock?.request('screen'); } catch {}
-    const d = await K.descifrar(k, await lee('audios', id)), texto = await transcribe(d, m => { if (key === k) dice(id, m); }); if (key !== k) return;
-    if (texto) { const m = { ...n, texto }; await cambiaNota(k, id, m); n = m; delete estado[id]; } else estado[id] = 'No he entendido nada. El audio sigue guardado.';
-  } catch (x) { if (key === k) estado[id] = 'No he podido pasarlo a texto. El audio sigue guardado. (' + String(x.message).slice(0, 80) + ')'; }
-  finally { luz?.release?.().catch(() => {}); if (key === k) { ultimo = Date.now(); enCola.delete(id); if (n && cual(id)) pon(id, n); } }
+    if (toca) { const d = await K.descifrar(k, await lee('audios', id)); if (key !== k) return; let texto;
+      if (llaves.google) { dice(id, 'Escuchando lo que has contado…'); texto = await escucha(llaves.google, d, n.audio, corte.signal); } else texto = await transcribe(d, m => { if (key === k) dice(id, m); });
+      if (key !== k) return; if (!texto) { estado[id] = 'No he entendido nada. El audio sigue guardado.'; return; }
+      const m = { ...n, texto }; delete m.ella; await cambiaNota(k, id, m); n = m; delete estado[id]; }
+    if (!nuevas.has(id) || !llaves.claude) return; paso = 'contestarte';
+    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], ella = await contesta(llaves.claude, c, corte.signal); if (key !== k) return;
+    charla = [...charla, { yo: n.texto, ella }]; const m = { ...n, ella }; await cambiaNota(k, id, m); n = m; delete estado[id]; if (llaves.google && cual(id)) voz = ella;
+  } catch (x) { if (key === k) { delete estado[id]; const m = 'No he podido ' + paso + '. (' + String(x.message).slice(0, 80) + ')'; if (n?.texto) avisa(m); else estado[id] = m + ' El audio sigue guardado.'; } }
+  finally { luz?.release?.().catch(() => {}); if (key === k) { ultimo = Date.now(); enCola.delete(id); nuevas.delete(id); if (n && cual(id)) pon(id, n); } }
+  if (voz && key === k && !grab && await di(id, voz, k) && key === k && manos() && !grab && !document.hidden) graba();
 }
 // ---- grabar ----
 const reloj = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -72,14 +90,14 @@ function oido(flujo, g) {
   return () => { clearInterval(t); x.close().catch(() => {}); };
 }
 async function graba() {
-  if (grab) return para(); const k = key; let flujo; grab = { listo: 0 };
+  if (grab) return para(); calla(); const k = key; let flujo; grab = { listo: 0 };
   try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { grab = null; return avisa('No tengo permiso para usar el micrófono.'); }
   if (key !== k || !k) { flujo.getTracks().forEach(t => t.stop()); grab = null; return; }
-  const m = new MediaRecorder(flujo), trozos = [], g = grab = { m, ini: Date.now(), listo: 1 };
+  const m = new MediaRecorder(flujo, { audioBitsPerSecond: 32000 }), trozos = [], g = grab = { m, ini: Date.now(), listo: 1 };
   m.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
   m.onstop = async () => { clearInterval(g.reloj); g.sordo?.(); g.luz?.release?.().catch(() => {}); flujo.getTracks().forEach(t => t.stop()); if (grab === g) grab = null; $('grabar').classList.remove('on'); $('g-t').textContent = 'Hablar'; $('g-r').textContent = '';
     if (g.tira) { trozos.length = 0; if (key === k) avisa('No he oído nada, así que no he guardado nada. Pulsa «Hablar» cuando quieras.'); return; }
-    try { const seg = (Date.now() - g.ini) / 1000, b = new Uint8Array(await new Blob(trozos).arrayBuffer()); if (!b.length) return avisa('No se ha grabado nada. Prueba otra vez.'); const n = { t: g.ini, texto: '', seg, audio: m.mimeType }, id = await guarda(k, n, b); b.fill(0); if (key === k) { procesa(id, k); pon(id, n); } } catch { avisa('No se ha podido guardar la grabación.'); } };
+    try { const seg = (Date.now() - g.ini) / 1000, b = new Uint8Array(await new Blob(trozos).arrayBuffer()); if (!b.length) return avisa('No se ha grabado nada. Prueba otra vez.'); const n = { t: g.ini, texto: '', seg, audio: m.mimeType }, id = await guarda(k, n, b); b.fill(0); if (key === k) { procesa(id, k, false, true); pon(id, n); } } catch { avisa('No se ha podido guardar la grabación.'); } };
   m.start(1000); $('grabar').classList.add('on'); $('g-t').textContent = 'Enviar'; avisa(''); $('g-r').textContent = '0:00';
   if (manos()) try { g.sordo = oido(flujo, g); } catch {}
   g.reloj = setInterval(() => { const s = (Date.now() - g.ini) / 1000; let t = reloj(s); if (s > MAX_MIN * 60) return para();
@@ -92,14 +110,18 @@ const para = () => { if (grab?.listo && grab.m.state !== 'inactive') grab.m.stop
 const envia = (id, f) => $(id).addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('button'); if (b.disabled) return; b.disabled = true; try { await f(); } catch (x) { avisa(x.message === 'CLAVE' ? 'Esa clave no es.' : 'Algo ha fallado. No se ha cambiado nada.'); } b.disabled = false; });
 envia('f-crear', async () => { if ($('c1').value !== $('c2').value) return avisa('Las dos claves no son iguales.'); avisa('Preparando…'); const { cofre, key: k } = await K.crear($('c1').value); await new Promise((s, n) => { const x = bd.transaction('cofre', 'readwrite'); x.objectStore('cofre').add(cofre, 'yo'); x.oncomplete = s; x.onabort = () => n(x.error); }); await entra(k); });
 envia('f-abrir', async () => { avisa('Abriendo…'); const c = $('c0').value; $('c0').value = ''; if (fallos > 2) await new Promise(s => setTimeout(s, Math.min(30, 2 ** (fallos - 2)) * 1000)); try { const k = await K.abrir(await lee('cofre', 'yo'), c); if (document.hidden) return avisa(''); await entra(k); } catch (x) { fallos++; throw x; } });
-envia('f-nota', async () => { const t = $('texto').value.trim(); if (!t || !key) return; const k = key; const n = { t: Date.now(), texto: t }, id = await guarda(k, n); if (key === k) { $('texto').value = ''; avisa('Guardado.'); pon(id, n); } });
+envia('f-nota', async () => { const t = $('texto').value.trim(); if (!t || !key) return; const k = key; const n = { t: Date.now(), texto: t }, id = await guarda(k, n); if (key === k) { $('texto').value = ''; avisa('Guardado.'); if (llaves.claude) procesa(id, k, false, true); pon(id, n); } });
 envia('f-cambiar', async () => { if ($('k1').value !== $('k2').value) return avisa('Las dos claves nuevas no son iguales.'); avisa('Cambiando…'); const c = await K.cambiar(await lee('cofre', 'yo'), $('k0').value, $('k1').value); await cambia(['cofre'], t => t('cofre').put(c, 'yo')); for (const i of ['k0', 'k1', 'k2']) $(i).value = ''; avisa('Clave cambiada. Las copias antiguas siguen con la clave de antes.'); });
+const pintaLlaves = () => { $('estado-llaves').textContent = 'Claude: ' + (llaves.claude ? 'puesta' : 'falta') + ' · Google: ' + (llaves.google ? 'puesta' : 'falta'); };
+envia('f-llaves', async () => { const k = key, l = { ...llaves }, c = $('l-claude').value.trim(), g = $('l-google').value.trim(); if (!k || (!c && !g)) return; if (c && !c.startsWith('sk-ant-')) return avisa('La clave de Claude empieza por sk-ant-. Revisa que no estén cambiadas.'); if (g.startsWith('sk-ant-')) return avisa('Esa es la de Claude: va en la otra casilla.');
+  if (c) l.claude = c; if (g) l.google = g; const r = await K.cifrarObj(k, 'llaves', l); await cambia(['cofre'], t => t('cofre').put(r, 'llaves')); if (key !== k) return; llaves = l; $('l-claude').value = $('l-google').value = ''; pintaLlaves(); await pinta(); avisa('Claves guardadas, cifradas en este móvil.'); });
+$('quita-llaves').onclick = async () => { await cambia(['cofre'], t => t('cofre').delete('llaves')); llaves = {}; pintaLlaves(); await pinta(); avisa('Claves quitadas. Ya no sale nada de este móvil.'); };
 $('grabar').onclick = graba; $('manos').checked = manos(); $('manos').onchange = e => localStorage.setItem('manos', e.target.checked ? '1' : '0'); $('cerrar').onclick = () => { para(); cierra(''); };
 $('exportar').onclick = async () => { const t = K.aTexto({ tipo: 'cuaderno', cofre: await lee('cofre', 'yo'), notas: await todo('notas'), audios: await todo('audios') }), a = document.createElement('a'), u = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.href = u; a.download = 'notas-copia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
 $('copia').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const c = K.deTexto(await f.text()); if (!K.valida(c)) throw 0; if (await lee('cofre', 'yo')) return avisa('Ya hay un cuaderno en este móvil.'); await cambia(['cofre', 'notas', 'audios'], t => { t('cofre').put(c.cofre, 'yo'); c.notas.forEach(r => t('notas').put(r)); c.audios.forEach(r => t('audios').put(r)); }); ver('p-abrir'); avisa('Copia recuperada. Abre con la clave que tenía.'); } catch { avisa('Ese archivo no es una copia de este cuaderno.'); } };
 // Al salir de la app se guarda lo que se esté grabando y se cierra sola.
 document.addEventListener('visibilitychange', () => { if (document.hidden) { para(); cierra(''); } });
 let ultimo = Date.now(); for (const x of ['pointerdown', 'keydown', 'scroll']) addEventListener(x, () => { ultimo = Date.now(); }, { passive: true });
-setInterval(() => { if (key && !grab && !ocupado() && ![...document.querySelectorAll('[id^=rev-]')].length && ![...document.querySelectorAll('audio')].some(a => !a.paused) && Date.now() - ultimo > 180000) cierra('Cerrado por inactividad.'); }, 5000);
+setInterval(() => { if (key && !grab && !sonando && !enCola.size && !ocupado() && ![...document.querySelectorAll('[id^=rev-]')].length && ![...document.querySelectorAll('audio')].some(a => !a.paused) && Date.now() - ultimo > 180000) cierra('Cerrado por inactividad.'); }, 5000);
 try { bd = await abreBD(); ver(await lee('cofre', 'yo') ? 'p-abrir' : 'p-crear'); } catch { avisa('Este navegador no deja guardar datos. Abre la app en Chrome, sin modo incógnito.'); }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
