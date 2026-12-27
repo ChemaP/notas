@@ -1,0 +1,14 @@
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#1b1530;color:#f0e9f7;font:17px/1.5 system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:28px 18px 60px}h1{font-size:28px;line-height:1.15;margin:0 0 14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}header h1{margin:0}
+p{margin:0 0 12px}.ojo{color:#ffc9a3}label{display:block;margin:14px 0 6px}
+input,textarea,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #6b5a8c;background:#2a2146;padding:11px 14px;min-height:48px}
+input,textarea{width:100%}button{cursor:pointer}form button,details button{width:100%;margin-top:12px}
+.p,#grabar{background:#ffc9a3;color:#2b1a1a;border:0;font-weight:700}
+#grabar{width:100%;min-height:150px;font-size:23px;margin:20px 0 8px;display:grid;place-content:center;gap:6px}#grabar.on{background:#ff7f6b}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.enlace{margin-top:26px;text-decoration:underline;cursor:pointer;padding:12px 0}
+:focus-visible,input[type=file]:focus-visible{outline:3px solid #fff;outline-offset:2px}
+article{border-top:1px solid #4a3c6b;padding:16px 0}article h2{font-size:16px;margin:0 0 6px;color:#c9bbe0}article p{white-space:pre-wrap;overflow-wrap:anywhere}
+article button{min-height:44px;padding:8px 14px;margin:0 8px 0 0}audio{width:100%;margin:6px 0}details{margin-top:28px}summary{padding:12px 0;cursor:pointer}
+#lista{margin-top:26px}#aviso{min-height:1.5em;margin-top:18px;color:#ffc9a3}

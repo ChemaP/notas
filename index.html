@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Notas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; media-src blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#1b1530">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono.svg"><link rel="stylesheet" href="estilo.css"></head><body>
+<main>
+<section id="p-crear" hidden><h1>Notas</h1>
+<p>Elige una clave que no uses en otro sitio. Mejor una frase corta que un número.</p>
+<p class="ojo">Si la olvidas, nadie puede recuperar lo que escribas. Ni tú.</p>
+<form id="f-crear"><label for="c1">Clave nueva (8 caracteres o más)</label><input id="c1" type="password" autocomplete="new-password" required minlength="8">
+<label for="c2">Repítela</label><input id="c2" type="password" autocomplete="new-password" required>
+<button class="p">Crear el cuaderno</button></form>
+<label for="copia" class="enlace">Tengo una copia guardada</label><input id="copia" type="file" accept=".json,application/json"></section>
+<section id="p-abrir" hidden><h1>Notas</h1><form id="f-abrir"><label for="c0">Clave</label><input id="c0" type="password" autocomplete="off" required><button class="p">Abrir</button></form></section>
+<section id="p-dentro" hidden><header><h1 id="hoy"></h1><button id="cerrar">Cerrar</button></header>
+<button id="grabar" aria-live="polite"><span id="g-t">Contar mi día</span><span id="g-r"></span></button>
+<form id="f-nota"><label for="texto">O escríbelo</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Guardar</button></form>
+<div id="lista"></div>
+<details><summary>Ajustes</summary><button id="exportar">Guardar una copia cifrada</button>
+<form id="f-cambiar"><label for="k0">Clave actual</label><input id="k0" type="password" autocomplete="off" required><label for="k1">Clave nueva</label><input id="k1" type="password" autocomplete="new-password" required minlength="8"><label for="k2">Repítela</label><input id="k2" type="password" autocomplete="new-password" required><button>Cambiar la clave</button></form></details></section>
+<p id="aviso" role="status"></p></main>
+<script type="module" src="app.js"></script></body></html>
