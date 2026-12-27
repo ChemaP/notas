@@ -16,3 +16,5 @@ article details{margin-top:4px}article summary{color:#c9bbe0;font-size:15px}
 #g-r{font-size:16px;font-weight:400}.fila{display:flex;gap:12px;align-items:center}.fila input{width:24px;min-height:24px;flex:none}
 .ella{border-left:3px solid #ffc9a3;padding-left:12px}form h2{font-size:18px;margin:26px 0 6px}
 .tapada main{visibility:hidden}
+#aviso:not(:empty){position:sticky;bottom:12px;background:#3a2c5c;padding:12px 14px;border-radius:12px}
+#cancelar{width:100%}
