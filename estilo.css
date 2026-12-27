@@ -11,4 +11,6 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.enlace{margin
 :focus-visible,input[type=file]:focus-visible{outline:3px solid #fff;outline-offset:2px}
 article{border-top:1px solid #4a3c6b;padding:16px 0}article h2{font-size:16px;margin:0 0 6px;color:#c9bbe0}article p{white-space:pre-wrap;overflow-wrap:anywhere}
 article button{min-height:44px;padding:8px 14px;margin:0 8px 0 0}audio{width:100%;margin:6px 0}details{margin-top:28px}summary{padding:12px 0;cursor:pointer}
+article details{margin-top:4px}article summary{color:#c9bbe0;font-size:15px}
 #lista{margin-top:26px}#aviso{min-height:1.5em;margin-top:18px;color:#ffc9a3}
+#g-r{font-size:16px;font-weight:400}.fila{display:flex;gap:12px;align-items:center}.fila input{width:24px;min-height:24px;flex:none}

@@ -14,10 +14,10 @@
 <label for="copia" class="enlace">Tengo una copia guardada</label><input id="copia" type="file" accept=".json,application/json"></section>
 <section id="p-abrir" hidden><h1>Notas</h1><form id="f-abrir"><label for="c0">Clave</label><input id="c0" type="password" autocomplete="off" required><button class="p">Abrir</button></form></section>
 <section id="p-dentro" hidden><header><h1 id="hoy"></h1><button id="cerrar">Cerrar</button></header>
-<button id="grabar" aria-live="polite"><span id="g-t">Contar mi día</span><span id="g-r"></span></button>
-<form id="f-nota"><label for="texto">O escríbelo</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Guardar</button></form>
+<button id="grabar"><span id="g-t">Hablar</span><span id="g-r"></span></button>
+<details><summary>Prefiero escribir</summary><form id="f-nota"><label for="texto">Escribe aquí</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Enviar</button></form></details>
 <div id="lista"></div>
-<details><summary>Ajustes</summary><button id="exportar">Guardar una copia cifrada</button>
+<details><summary>Ajustes</summary><label class="fila"><input id="manos" type="checkbox"> Manos libres: escuchar al abrir y enviar cuando me callo</label><button id="exportar">Guardar una copia cifrada</button>
 <form id="f-cambiar"><label for="k0">Clave actual</label><input id="k0" type="password" autocomplete="off" required><label for="k1">Clave nueva</label><input id="k1" type="password" autocomplete="new-password" required minlength="8"><label for="k2">Repítela</label><input id="k2" type="password" autocomplete="new-password" required><button>Cambiar la clave</button></form></details></section>
 <p id="aviso" role="status"></p></main>
 <script type="module" src="app.js"></script></body></html>
