@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Solo guarda los archivos de la app, nunca las notas.
-const C = 'notas-7', F = ['./', 'index.html', 'estilo.css', 'app.js', 'cofre.js', 'voz.js', 'voz-hilo.js', 'responde.js', 'icono.svg', 'manifest.webmanifest'];
+const C = 'notas-8', F = ['./', 'index.html', 'estilo.css', 'app.js', 'cofre.js', 'voz.js', 'voz-hilo.js', 'responde.js', 'icono.svg', 'manifest.webmanifest'];
 addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('notas-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || e.request.url.includes('/modelo/')) return;

@@ -1,6 +1,6 @@
 import * as K from './cofre.js';
 import { transcribe, cancela, hayModelo, ocupado } from './voz.js';
-import { escucha, contesta, habla } from './responde.js';
+import { escucha, contesta, habla, separa, MEDITACIONES } from './responde.js';
 const $ = i => document.getElementById(i), MAX_MIN = 20;
 let llaves = {}, corte = new AbortController(), charla = [], sonando = null;
 let bd, key = null, grab = null, urls = [], fallos = 0;
@@ -12,9 +12,12 @@ const cambia = (tablas, f) => new Promise((s, n) => { const x = bd.transaction(t
 // ---- pantallas ----
 const avisa = t => { $('aviso').textContent = t || ''; };
 const ver = p => { for (const i of ['p-crear', 'p-abrir', 'p-dentro']) $(i).hidden = i !== p; };
+// ---- el repaso del día: lo bueno, lo mejorable, mañana ----
+let paso = 1; const PIDE = ['', '¿Qué ha ido bien hoy?', '¿Qué podría haber ido mejor?', '¿Qué harás mejor mañana?', 'Buenas noches.'];
+function guia(p) { paso = p; $('guia').hidden = !p || !llaves.claude; $('pide').textContent = PIDE[p] || ''; [...$('pasos').children].forEach((e, i) => { e.className = i + 1 < p ? 'hecho' : i + 1 === p ? 'ahora' : ''; if (i + 1 === p) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); }); }
 const limpia = () => { document.querySelectorAll('input,textarea').forEach(e => e.value = ''); $('lista').replaceChildren(); urls.forEach(URL.revokeObjectURL); urls = []; document.querySelectorAll('details').forEach(d => { d.open = false; }); };
-function cierra(t) { if (!key) return; $('cancelar').hidden = true; $('cerrar').hidden = false; key = null; llaves = {}; charla = []; corte.abort(); corte = new AbortController(); calla(); voces.clear(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
-async function entra(k) { key = k; limpia(); fallos = 0; try { const r = await lee('cofre', 'llaves'); if (r) { const l = await K.descifrarObj(k, r); if (key === k) llaves = l; } } catch {} if (key !== k) return; pintaLlaves(); $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); }
+function cierra(t) { if (!key) return; $('cancelar').hidden = true; $('cerrar').hidden = false; key = null; llaves = {}; charla = []; guia(0); corte.abort(); corte = new AbortController(); calla(); voces.clear(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
+async function entra(k) { key = k; limpia(); fallos = 0; try { const r = await lee('cofre', 'llaves'); if (r) { const l = await K.descifrarObj(k, r); if (key === k) llaves = l; } } catch {} if (key !== k) return; pintaLlaves(); $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); guia(charla.length ? paso : 1); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); }
 async function pinta() {
   const k = key; if (!k) return; const filas = [], rotas = [];
   for (const r of await todo('notas')) { try { filas.push([r.id, await K.descifrarObj(k, r)]); } catch { rotas.push(r.id); } }
@@ -29,6 +32,7 @@ function ficha(id, n) {
   const a = document.createElement('article'), h = document.createElement('h2'), p = document.createElement('p'), o = document.createElement('details'), s = document.createElement('summary'); a.dataset.id = id;
   h.textContent = new Date(n.t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   p.textContent = estado[id] || n.texto || 'Grabación de ' + reloj(n.seg || 0) + '.'; a.append(h, p); if (n.ella) { const q = document.createElement('p'); q.className = 'ella'; q.textContent = n.ella; a.append(q); if (llaves.google) a.append(boton(sonando?.id === id ? 'Parar' : 'Escuchar respuesta', () => sonando?.id === id ? calla() : di(id, n.ella, key))); } else if (n.texto && llaves.claude && !enCola.has(id)) a.append(boton('Contéstame', () => { procesa(id, key, false, true); }));
+  if (n.ella && Object.hasOwn(MEDITACIONES, n.medita || '')) { const [t, v] = MEDITACIONES[n.medita], e = document.createElement('a'); e.className = 'medita'; e.href = 'https://youtu.be/' + v; e.target = '_blank'; e.rel = 'noopener noreferrer'; e.textContent = '▶ ' + t; e.onclick = () => calla(); a.append(e); }
   if (n.audio && !n.texto && !enCola.has(id)) a.append(boton('Pasar a texto', () => { permiso = true; procesa(id, key); pon(id, n); }));
   s.textContent = 'Opciones'; o.append(s);
   if (n.audio) o.append(boton('Escuchar', async e => { const b = e.target, k = key, r = await lee('audios', id); if (!k || !r) return; const d = await K.descifrar(k, r); if (key !== k) return; const u = URL.createObjectURL(new Blob([d], { type: n.audio })); urls.push(u); const x = document.createElement('audio'); x.controls = true; x.src = u; b.replaceWith(x); x.play().catch(() => {}); }));
@@ -55,10 +59,11 @@ let salidaAudio = null; const voces = new Map();
 const despierta = () => { salidaAudio ||= new AudioContext(); salidaAudio.resume().catch(() => {}); };
 for (const x of ['pointerup', 'keyup']) addEventListener(x, despierta, { passive: true });
 const rotula = (id, de, a) => { const b = [...(cual(id)?.querySelectorAll('button') || [])].find(x => x.textContent === de); if (b) b.textContent = a; };
-function calla(entera) { const s = sonando; sonando = null; if (!s) return; clearTimeout(s.t); s.corte.abort(); for (const f of s.f) { f.onended = null; try { f.stop(); } catch {} } rotula(s.id, 'Parar', 'Escuchar respuesta'); s.fin(entera === true); }
+const grande = (t, r) => { if (grab) return; $('g-t').textContent = t; $('g-r').textContent = r; };
+function calla(entera) { const s = sonando; sonando = null; if (!s) return; clearTimeout(s.t); s.corte.abort(); for (const f of s.f) { f.onended = null; try { f.stop(); } catch {} } rotula(s.id, 'Parar', 'Escuchar respuesta'); grande('Hablar', ''); s.fin(entera === true); }
 async function di(id, texto, k) {
   calla(); despierta(); const x = salidaAudio, s = sonando = { id, f: new Set(), corte: new AbortController(), t: 0 }, acaba = new Promise(f => { s.fin = f; });
-  rotula(id, 'Escuchar respuesta', 'Parar'); let cuando = 0, resto = new Uint8Array(0); const partes = [], hecha = voces.get(id);
+  rotula(id, 'Escuchar respuesta', 'Parar'); grande('Interrumpir', 'Toca para hablar tú'); let cuando = 0, resto = new Uint8Array(0); const partes = [], hecha = voces.get(id);
   try {
     for await (const p of hecha || habla(llaves.google, texto, AbortSignal.any([corte.signal, s.corte.signal]))) {
       if (sonando !== s) return false; if (!hecha) partes.push(p); const u = new Uint8Array(resto.length + p.length); u.set(resto); u.set(p, resto.length); const n = u.length >> 1; resto = u.slice(n * 2); if (!n) continue;
@@ -72,11 +77,11 @@ async function di(id, texto, k) {
   const entera = await acaba; ultimo = Date.now(); return entera;
 }
 // Suena aparte, sin parar la cola; al acabar vuelve a escuchar.
-async function suena(id, texto, k) { if (key === k && !grab && await di(id, texto, k) && key === k && manos() && !grab && !document.hidden) graba(); }
+async function suena(id, texto, k, fin) { if (key === k && !grab && await di(id, texto, k) && !fin && key === k && manos() && !grab && !document.hidden) graba(); }
 const nuevas = new Set();
 function procesa(id, k, otraVez, responde) { if (responde) nuevas.add(id); if (enCola.has(id)) return; enCola.add(id); dice(id, 'Un momento…'); turno = turno.then(() => pasa(id, k, otraVez)).catch(() => {}); }
 async function pasa(id, k, otraVez) {
-  if (key !== k) return; let n, luz, voz, paso = 'pasarlo a texto';
+  if (key !== k) return; let n, luz, voz, fin, tarea = 'pasarlo a texto';
   try {
     const r = await lee('notas', id); if (!r) return; n = await K.descifrarObj(k, r); const toca = !n.texto || otraVez; if (toca && !n.audio) { delete estado[id]; return; }
     if (toca && !llaves.google && !permiso && !await hayModelo()) { estado[id] = 'Guardado. La primera vez hay que descargar unos 95 MB para pasarlo a texto. Mejor con wifi.'; return; }
@@ -84,25 +89,25 @@ async function pasa(id, k, otraVez) {
     if (toca) { const d = await K.descifrar(k, await lee('audios', id)); if (key !== k) return; let texto;
       if (llaves.google) { dice(id, 'Escuchando lo que has contado…'); texto = await escucha(llaves.google, d, n.audio, corte.signal); } else texto = await transcribe(d, m => { if (key === k) dice(id, m); });
       if (key !== k) return; if (!texto) { estado[id] = 'No he entendido nada. El audio sigue guardado.'; return; }
-      const m = { ...n, texto }; delete m.ella; await cambiaNota(k, id, m); n = m; delete estado[id]; }
-    if (!nuevas.has(id) || !llaves.claude) return; paso = 'contestarte';
-    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], ella = await contesta(llaves.claude, c, corte.signal); if (key !== k) return;
-    charla = [...charla, { yo: n.texto, ella }]; const m = { ...n, ella }; await cambiaNota(k, id, m); n = m; delete estado[id]; if (llaves.google && cual(id)) voz = ella;
-  } catch (x) { if (key === k) { delete estado[id]; const m = 'No he podido ' + paso + '. (' + String(x.message).slice(0, 80) + ')'; estado[id] = n?.texto ? n.texto + '\n\n⚠️ ' + m : m + ' El audio sigue guardado.'; } }
+      const m = { ...n, texto }; delete m.ella; delete m.medita; await cambiaNota(k, id, m); n = m; delete estado[id]; }
+    if (!nuevas.has(id) || !llaves.claude) return; tarea = 'contestarte';
+    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], crudo = await contesta(llaves.claude, c, corte.signal); if (key !== k) return; const d = separa(crudo), ella = d.texto; if (!ella) throw new Error('Claude no ha contestado nada');
+    charla = [...charla, { yo: n.texto, ella: crudo }]; fin = d.fin; if (fin) guia(4); else if (d.paso) guia(d.paso); const m = { ...n, ella }; if (d.medita) m.medita = d.medita; await cambiaNota(k, id, m); n = m; delete estado[id]; if (llaves.google && cual(id)) voz = ella;
+  } catch (x) { if (key === k) { delete estado[id]; const m = 'No he podido ' + tarea + '. (' + String(x.message).slice(0, 80) + ')'; estado[id] = n?.texto ? n.texto + '\n\n⚠️ ' + m : m + ' El audio sigue guardado.'; } }
   finally { luz?.release?.().catch(() => {}); if (key === k) { ultimo = Date.now(); enCola.delete(id); nuevas.delete(id); if (n && cual(id)) pon(id, n); } }
-  if (voz) suena(id, voz, k);
+  if (voz) suena(id, voz, k, fin);
 }
 // ---- grabar ----
 const reloj = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 // Manos libres: nota cuándo hay voz. Tras un rato callado se envía solo; si no se oye a nadie, no guarda nada.
-const CALLADO = 7, NADIE = 40, manos = () => localStorage.getItem('manos') !== '0';
+const CALLADO = 9, NADIE = 40, manos = () => localStorage.getItem('manos') !== '0';
 let alto = 0; // lo fuerte que habla; se recuerda entre turnos para no confundir el ruido con su voz
 function oido(flujo, g) {
   const x = new AudioContext(), an = x.createAnalyser(), v = new Float32Array(an.fftSize = 2048); x.createMediaStreamSource(flujo).connect(an); x.resume().catch(() => {});
   let suelo = 1, seguidos = 0; g.voz = 0; g.ultima = Date.now();
   const t = setInterval(() => { if (x.state !== 'running') { g.ultima = Date.now(); return; } an.getFloatTimeDomainData(v); let e = 0; for (const y of v) e += y * y; e = Math.sqrt(e / v.length); if (!e) return;
     suelo = e < suelo ? e : Math.min(suelo * 1.01, .05); // cuenta como voz lo que destaca del fondo y no queda muy por debajo de quien habla
-    seguidos = e > Math.max(.006, suelo * 2.5, alto * .15) ? seguidos + 1 : 0; alto *= .999; if (seguidos >= 3) { alto = Math.max(alto, e); g.voz++; g.ultima = Date.now(); } }, 100);
+    seguidos = e > Math.max(.006, suelo * 2.5, alto * .06) ? seguidos + 1 : 0; alto *= .999; if (seguidos >= 2) { alto = Math.max(alto, e); g.voz++; g.ultima = Date.now(); } }, 100);
   return () => { clearInterval(t); x.close().catch(() => {}); };
 }
 async function graba() {
@@ -117,7 +122,7 @@ async function graba() {
   m.start(1000); $('grabar').classList.add('on'); $('cancelar').hidden = false; $('cerrar').hidden = true; $('g-t').textContent = 'Enviar'; avisa(''); $('g-r').textContent = '0:00';
   if (manos()) try { g.sordo = oido(flujo, g); } catch {}
   g.reloj = setInterval(() => { const s = (Date.now() - g.ini) / 1000; let t = reloj(s); if (s > MAX_MIN * 60) return para();
-    if (g.sordo) { const c = (Date.now() - g.ultima) / 1000; if (!g.voz) { t = 'Te escucho, habla cuando quieras'; if (c > NADIE) { g.tira = 1; return para(); } } else if (c >= CALLADO) return para(); else if (c > CALLADO - 3) t = 'Se envía en ' + Math.ceil(CALLADO - c) + '… sigue hablando si no has terminado'; else t = 'Te oigo · ' + t; }
+    if (g.sordo) { const c = (Date.now() - g.ultima) / 1000; if (!g.voz) { t = 'Te escucho, habla cuando quieras'; if (c > NADIE) { g.tira = 1; return para(); } } else if (c >= CALLADO) return para(); else if (c > CALLADO - 4) t = 'Se envía en ' + Math.ceil(CALLADO - c) + '… sigue hablando si no has terminado'; else t = 'Te oigo · ' + t; }
     $('g-r').textContent = t; }, 250);
   try { g.luz = await navigator.wakeLock?.request('screen'); } catch {}
 }
@@ -131,8 +136,8 @@ envia('f-cambiar', async () => { if ($('k1').value !== $('k2').value) return avi
 const pintaLlaves = () => { $('estado-llaves').textContent = 'Claude: ' + (llaves.claude ? 'puesta' : 'falta') + ' · Google: ' + (llaves.google ? 'puesta' : 'falta'); };
 envia('f-llaves', async () => { const k = key, l = { ...llaves }, c = $('l-claude').value.trim(), g = $('l-google').value.trim(); if (!k || (!c && !g)) return; if (c && !c.startsWith('sk-ant-')) return avisa('La clave de Claude empieza por sk-ant-. Revisa que no estén cambiadas.'); if (g.startsWith('sk-ant-')) return avisa('Esa es la de Claude: va en la otra casilla.');
   const ya = await lee('cofre', 'llaves'); if (ya) Object.assign(l, await K.descifrarObj(k, ya)); // por si se guardó una desde otra ventana
-  if (c) l.claude = c; if (g) l.google = g; const r = await K.cifrarObj(k, 'llaves', l); await cambia(['cofre'], t => t('cofre').put(r, 'llaves')); if (key !== k) return; llaves = l; $('l-claude').value = $('l-google').value = ''; pintaLlaves(); await pinta(); avisa('Claves guardadas, cifradas en este móvil.'); });
-$('quita-llaves').onclick = async () => { await cambia(['cofre'], t => t('cofre').delete('llaves')); llaves = {}; pintaLlaves(); await pinta(); avisa('Claves quitadas. Ya no sale nada de este móvil.'); };
+  if (c) l.claude = c; if (g) l.google = g; const r = await K.cifrarObj(k, 'llaves', l); await cambia(['cofre'], t => t('cofre').put(r, 'llaves')); if (key !== k) return; llaves = l; $('l-claude').value = $('l-google').value = ''; pintaLlaves(); guia(paso || 1); await pinta(); avisa('Claves guardadas, cifradas en este móvil.'); });
+$('quita-llaves').onclick = async () => { await cambia(['cofre'], t => t('cofre').delete('llaves')); llaves = {}; pintaLlaves(); guia(paso); await pinta(); avisa('Claves quitadas. Ya no sale nada de este móvil.'); };
 $('grabar').onclick = graba; $('cancelar').onclick = () => { if (grab) grab.tira = 2; para(); }; $('manos').checked = manos(); $('manos').onchange = e => localStorage.setItem('manos', e.target.checked ? '1' : '0'); $('cerrar').onclick = () => { para(); cierra(''); };
 $('exportar').onclick = async () => { const t = K.aTexto({ tipo: 'cuaderno', cofre: await lee('cofre', 'yo'), notas: await todo('notas'), audios: await todo('audios') }), a = document.createElement('a'), u = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.href = u; a.download = 'notas-copia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
 $('copia').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const c = K.deTexto(await f.text()); if (!K.valida(c)) throw 0; if (await lee('cofre', 'yo')) return avisa('Ya hay un cuaderno en este móvil.'); await cambia(['cofre', 'notas', 'audios'], t => { t('cofre').put(c.cofre, 'yo'); c.notas.forEach(r => t('notas').put(r)); c.audios.forEach(r => t('audios').put(r)); }); ver('p-abrir'); avisa('Copia recuperada. Abre con la clave que tenía.'); } catch { avisa('Ese archivo no es una copia de este cuaderno.'); } };

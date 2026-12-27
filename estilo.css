@@ -18,3 +18,5 @@ article details{margin-top:4px}article summary{color:#c9bbe0;font-size:15px}
 .tapada main{visibility:hidden}
 #aviso:not(:empty){position:sticky;bottom:12px;background:#3a2c5c;padding:12px 14px;border-radius:12px}
 #cancelar{width:100%}
+#pasos{list-style:none;display:flex;gap:8px;margin:12px 0 10px;padding:0}#pasos li{flex:1;text-align:center;font-size:.85rem;padding:6px 4px;border-top:3px solid #4a3f6b;color:#a99fc7}#pasos .ahora{border-color:#ffcba4;color:#fff}#pasos .hecho{border-color:#8f7fc0}#pide{text-align:center;font-size:1.15rem;margin:0 0 12px}
+a.medita{display:block;margin:12px 0;padding:14px;border-radius:12px;background:#ffcba4;color:#1b1530;text-align:center;text-decoration:none;font-weight:600}
