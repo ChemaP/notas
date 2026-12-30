@@ -24,23 +24,50 @@ async function pintaAsuntos(k) {
     const d = document.createElement('div'), p = document.createElement('p'), s = document.createElement('small'); d.className = 'tema'; p.textContent = que; s.textContent = 'Última vez: ' + hace(t);
     d.append(p, s, boton('Hablar de esto', () => { if (grab) return; foco = id; if (llaves.claude) guia(3); graba(); }), boton('Ya está', async () => { const n = await apunta(k, id, ''); if (key !== k) return; if (n && cual(id) && !enCola.has(id)) pon(id, n); await pintaAsuntos(k); avisa('Quitado del seguimiento. La nota sigue guardada.'); })); return d; }));
 }
-const limpia = () => { document.querySelectorAll('input,textarea').forEach(e => e.value = ''); $('lista').replaceChildren(); urls.forEach(URL.revokeObjectURL); urls = []; document.querySelectorAll('details').forEach(d => { d.open = false; }); };
+const limpia = () => { sesion.clear(); $('dias').replaceChildren(); $('hist-todo').replaceChildren(); document.querySelectorAll('input,textarea').forEach(e => e.value = ''); $('lista').replaceChildren(); urls.forEach(URL.revokeObjectURL); urls = []; document.querySelectorAll('details').forEach(d => { d.open = false; }); };
 function cierra(t) { if (!key) return; $('cancelar').hidden = true; $('cerrar').hidden = false; key = null; llaves = {}; charla = []; guia(0); foco = ''; $('temas-l').replaceChildren(); $('temas').hidden = true; corte.abort(); corte = new AbortController(); calla(); voces.clear(); cancela(); enCola.clear(); for (const i in estado) delete estado[i]; limpia(); ver('p-abrir'); avisa(t); }
 async function entra(k) { key = k; limpia(); fallos = 0; try { const r = await lee('cofre', 'llaves'); if (r) { const l = await K.descifrarObj(k, r); if (key === k) llaves = l; } } catch {} if (key !== k) return; pintaLlaves(); $('hoy').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); guia(charla.length ? paso : 1); ver('p-dentro'); avisa(''); await pinta(); navigator.storage?.persist?.(); }
 async function pinta() {
   const k = key; if (!k) return; const filas = [], rotas = [];
   for (const r of await todo('notas')) { try { filas.push([r.id, await K.descifrarObj(k, r)]); } catch { rotas.push(r.id); } }
   if (key !== k) return; // se ha cerrado mientras leía
-  filas.sort((a, b) => b[1].t - a[1].t); $('lista').replaceChildren(...filas.map(([id, n]) => ficha(id, n))); await pintaAsuntos(k); if (key !== k) return;
+  filas.sort((a, b) => b[1].t - a[1].t); $('dias').replaceChildren(); $('lista').replaceChildren(...filas.filter(([id]) => sesion.has(id)).map(([id, n]) => ficha(id, n))); if ($('hist').open) await pintaDias(); await pintaAsuntos(k); if (key !== k) return;
   for (const [id, n] of [...filas].reverse()) if (n.audio && !n.texto && !llaves.google) { procesa(id, k); pon(id, n); }
   if (rotas.length) avisa('Hay ' + rotas.length + ' notas que no se pueden leer.');
 }
+// ---- historial: al abrir la app no se ve nada escrito; solo lo hablado desde que se abrió (sesion) sale en la pantalla principal ----
+const sesion = new Set(), dia = t => new Date(t).setHours(0, 0, 0, 0), nombreDia = t => new Date(t).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+async function delDia(k, d) { const l = []; for (const r of await todo('notas')) try { const n = await K.descifrarObj(k, r); if (d === undefined || dia(n.t) === d) l.push([r.id, n]); } catch {} return l.sort((a, b) => b[1].t - a[1].t); }
+async function borra(ids) {
+  await cambia(['notas', 'audios'], t => { for (const id of ids) { t('notas').delete(id); t('audios').delete(id); } });
+  for (const id of ids) { if (sonando?.id === id) calla(); voces.delete(id); delete estado[id]; sesion.delete(id); if (foco === id) foco = ''; const o = cual(id)?.closest('.dia'); cual(id)?.remove(); if (o && !o.querySelector('article')) o.remove(); }
+  charla = charla.filter(c => !ids.includes(c.id)); if (key) await pintaAsuntos(key);
+}
+// Pregunta antes de borrar: el primer toque explica qué se va a borrar y el segundo lo borra.
+function borraPreguntando(t, explica, f) {
+  const c = document.createElement('div'), b = boton(t, async () => { const k = key, x = await explica(); if (key !== k || !b.isConnected) return; const q = document.createElement('div'), p = document.createElement('p'); q.className = 'confirma'; p.textContent = x; const si = boton('Sí, borrar', async () => { si.disabled = true; try { await f(); } catch { si.disabled = false; avisa('No se ha podido borrar.'); } }), no = boton('No, dejarlo', () => { c.replaceChildren(b); b.focus(); }); si.className = 'si'; q.append(p, no, si); c.replaceChildren(q); no.focus(); });
+  c.append(b); return c;
+}
+const cuenta = l => { const s = l.filter(([, n]) => n.sigue).length; return (l.length === 1 ? '1 nota' : l.length + ' notas') + (s ? ' y ' + (s === 1 ? '1 asunto que sigues' : s + ' asuntos que sigues') : ''); };
+const NO_VUELVE = ' No se puede recuperar. Las copias que hayas guardado aparte no cambian.';
+async function pintaDias() {
+  const k = key; if (!k) return; const dias = [...new Set((await delDia(k)).map(([, n]) => dia(n.t)))], hay = (await todo('notas')).length; if (key !== k) return;
+  $('hist-vacio').hidden = !!hay; $('dias').replaceChildren(...dias.map(d => {
+    const o = document.createElement('details'), s = document.createElement('summary'), c = document.createElement('div'); o.className = 'dia'; s.textContent = nombreDia(d); o.append(s, c);
+    o.ontoggle = async () => { if (!o.open || c.childElementCount) return; const l = await delDia(k, d); if (key !== k || !o.isConnected || c.childElementCount) return;
+      c.append(...l.map(([id, n]) => cual(id) || ficha(id, n)), borraPreguntando('Borrar este día', async () => 'Se va a borrar todo lo del ' + nombreDia(d) + ': ' + cuenta(await delDia(k, d)) + '.' + NO_VUELVE, async () => { await borra((await delDia(k, d)).map(([id]) => id)); if (key !== k) return; await pintaDias(); avisa('Día borrado.'); })); };
+    return o; }));
+  $('hist-todo').replaceChildren(...hay ? [borraPreguntando('Borrar todo el historial', async () => 'Se va a borrar todo lo guardado: ' + cuenta(await delDia(k)) + '.' + NO_VUELVE, async () => { await borra((await todo('notas')).map(r => r.id)); if (key !== k) return; await pintaDias(); avisa('Historial borrado.'); })] : []);
+}
+// Al cerrar el historial, lo de ahora vuelve a la pantalla principal y lo demás se quita. Si hay una corrección a medias, se respeta.
+const recoge = () => { const l = [...$('dias').querySelectorAll('article')].filter(a => sesion.has(a.dataset.id)); $('lista').append(...l); if (!$('dias').querySelector('textarea')) { $('dias').replaceChildren(); $('hist-todo').replaceChildren(); } };
+$('hist').ontoggle = e => { if (e.target !== $('hist') || !key) return; if (!$('hist').open) recoge(); else if (!$('dias').childElementCount) pintaDias(); };
 const boton = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
 const cual = id => document.querySelector('[data-id="' + id + '"]');
 function ficha(id, n) {
   const a = document.createElement('article'), h = document.createElement('h2'), p = document.createElement('p'), o = document.createElement('details'), s = document.createElement('summary'); a.dataset.id = id;
   h.textContent = new Date(n.t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  p.textContent = estado[id] || n.texto || 'Grabación de ' + reloj(n.seg || 0) + '.'; a.append(h, p); if (n.ella) { const q = document.createElement('p'); q.className = 'ella'; q.textContent = n.ella; a.append(q); if (llaves.google) a.append(boton(sonando?.id === id ? 'Parar' : 'Escuchar respuesta', () => sonando?.id === id ? calla() : di(id, n.ella, key))); } else if (n.texto && llaves.claude && !enCola.has(id)) a.append(boton('Contéstame', () => { procesa(id, key, false, true); }));
+  p.textContent = estado[id] || n.texto || 'Grabación de ' + reloj(n.seg || 0) + '.'; a.append(h, p); if (n.ella) { const q = document.createElement('p'); q.className = 'ella'; q.textContent = n.ella; a.append(q); if (llaves.google) a.append(boton(sonando?.id === id ? 'Parar' : 'Escuchar respuesta', () => sonando?.id === id ? calla() : di(id, n.ella, key))); } else if (n.texto && llaves.claude && !enCola.has(id)) a.append(boton('Contéstame', () => { sesion.add(id); procesa(id, key, false, true); }));
   if (n.ella && Object.hasOwn(MEDITACIONES, n.medita || '')) { const [t, v] = MEDITACIONES[n.medita], e = document.createElement('a'); e.className = 'medita'; e.href = 'https://youtu.be/' + v; e.target = '_blank'; e.rel = 'noopener noreferrer'; e.textContent = '▶ ' + t; e.onclick = () => calla(); a.append(e); }
   if (n.audio && !n.texto && !enCola.has(id)) a.append(boton('Pasar a texto', () => { permiso = true; procesa(id, key); pon(id, n); }));
   s.textContent = 'Opciones'; o.append(s);
@@ -49,10 +76,10 @@ function ficha(id, n) {
   if (n.texto) o.append(boton('Corregir', () => corrige(id, n, a, p)));
   if (n.audio && n.texto) { o.append(boton('Volver a pasar a texto', () => { permiso = true; procesa(id, key, true); }));
     o.append(dosVeces('Borrar solo el audio', async () => { const k = key, m = { ...n }; delete m.audio; delete m.seg; await cambiaNota(k, id, m, true); if (key === k) pon(id, m); })); }
-  o.append(dosVeces('Borrar', async () => { await cambia(['notas', 'audios'], t => { t('notas').delete(id); t('audios').delete(id); }); cual(id)?.remove(); if (key) await pintaAsuntos(key); }));
+  o.append(dosVeces('Borrar', () => borra([id])));
   a.append(o); return a;
 }
-const pon = (id, n) => { const v = cual(id); if (v) v.replaceWith(ficha(id, n)); else $('lista').prepend(ficha(id, n)); };
+const pon = (id, n) => { const v = cual(id); if (v) v.replaceWith(ficha(id, n)); else if (sesion.has(id)) $('lista').prepend(ficha(id, n)); };
 function dosVeces(t, f) { let seguro = 0; const b = boton(t, async () => { if (!seguro) { seguro = 1; b.textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { seguro = 0; b.textContent = t; }, 4000); return; } await f(); }); return b; }
 function corrige(id, n, a, p) {
   if (a.querySelector('textarea')) return; const k = key, e = document.createElement('textarea'), l = document.createElement('label'); e.id = 'rev-' + id; l.htmlFor = e.id; l.textContent = 'Corrige lo que haga falta'; e.value = n.texto; e.rows = 8; e.spellcheck = false; e.autocomplete = 'off';
@@ -101,8 +128,8 @@ async function pasa(id, k, otraVez) {
       if (key !== k) return; if (!texto) { estado[id] = 'No he entendido nada. El audio sigue guardado.'; return; }
       const m = { ...n, texto }; delete m.ella; delete m.medita; await cambiaNota(k, id, m); n = m; delete estado[id]; }
     if (!nuevas.has(id) || !llaves.claude) return; tarea = 'contestarte';
-    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], l = await asuntos(k), crudo = await contesta(llaves.claude, c, corte.signal, l.map(a => '- Código ' + codigo(a.id) + ' (última vez: ' + hace(a.t) + '): ' + a.que + (a.id === foco ? ' ← Acaba de elegir hablar de este: ve directo a él.' : '')).join('\n')); foco = ''; if (key !== k) return; const d = separa(crudo), ella = d.texto; if (!ella) throw new Error('Claude no ha contestado nada');
-    charla = [...charla, { yo: n.texto, ella: crudo }]; fin = d.fin; if (fin) guia(5); else if (d.paso) guia(d.paso); const m = { ...n, ella }; if (d.medita) m.medita = d.medita;
+    dice(id, n.texto + '\n\nPensando…'); const c = [...charla, { yo: n.texto }], l = await asuntos(k); if (key !== k || !await lee('notas', id)) return; const crudo = await contesta(llaves.claude, c, corte.signal, l.map(a => '- Código ' + codigo(a.id) + ' (última vez: ' + hace(a.t) + '): ' + a.que + (a.id === foco ? ' ← Acaba de elegir hablar de este: ve directo a él.' : '')).join('\n')); foco = ''; if (key !== k || !await lee('notas', id)) return; const d = separa(crudo), ella = d.texto; if (!ella) throw new Error('Claude no ha contestado nada');
+    charla = [...charla, { id, yo: n.texto, ella: crudo }]; fin = d.fin; if (fin) guia(5); else if (d.paso) guia(d.paso); const m = { ...n, ella }; if (d.medita) m.medita = d.medita;
     for (const [q, que] of d.seguir) { const a = l.find(a => codigo(a.id) === q); if (a) await apunta(k, a.id, que); else if (q === 'nuevo') { m.sigue = que; m.sigueT = Date.now(); } }
     for (const q of d.resuelto) { const a = l.find(a => codigo(a.id) === q); if (a) await apunta(k, a.id, ''); }
     if (key !== k) return; await cambiaNota(k, id, m); n = m; delete estado[id]; if (d.seguir.length || d.resuelto.length) await pintaAsuntos(k); if (llaves.google && cual(id)) voz = ella;
@@ -124,14 +151,14 @@ function oido(flujo, g) {
   return () => { clearInterval(t); x.close().catch(() => {}); };
 }
 async function graba() {
-  if (grab) return para(); calla(); const k = key; let flujo; grab = { listo: 0 };
+  if (grab) return para(); calla(); $('hist').open = false; const k = key; let flujo; grab = { listo: 0 };
   try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { grab = null; return avisa('No tengo permiso para usar el micrófono.'); }
   if (key !== k || !k) { flujo.getTracks().forEach(t => t.stop()); grab = null; return; }
   const m = new MediaRecorder(flujo, { audioBitsPerSecond: 32000 }), trozos = [], g = grab = { m, ini: Date.now(), listo: 1 };
   m.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
   m.onstop = async () => { clearInterval(g.reloj); g.sordo?.(); g.luz?.release?.().catch(() => {}); flujo.getTracks().forEach(t => t.stop()); if (grab === g) grab = null; $('grabar').classList.remove('on'); $('cancelar').hidden = true; $('cerrar').hidden = false; $('g-t').textContent = 'Hablar'; $('g-r').textContent = '';
     if (g.tira) { trozos.length = 0; if (key === k) avisa(g.tira === 2 ? 'Cancelado. No se ha guardado.' : 'No he oído nada, así que no he guardado nada. Pulsa «Hablar» cuando quieras.'); return; }
-    try { const seg = (Date.now() - g.ini) / 1000, b = new Uint8Array(await new Blob(trozos).arrayBuffer()); if (!b.length) return avisa('No se ha grabado nada. Prueba otra vez.'); const n = { t: g.ini, texto: '', seg, audio: m.mimeType }, id = await guarda(k, n, b); b.fill(0); if (key === k) { procesa(id, k, false, true); pon(id, n); } } catch { avisa('No se ha podido guardar la grabación.'); } };
+    try { const seg = (Date.now() - g.ini) / 1000, b = new Uint8Array(await new Blob(trozos).arrayBuffer()); if (!b.length) return avisa('No se ha grabado nada. Prueba otra vez.'); const n = { t: g.ini, texto: '', seg, audio: m.mimeType }, id = await guarda(k, n, b); b.fill(0); if (key === k) { sesion.add(id); procesa(id, k, false, true); pon(id, n); } } catch { avisa('No se ha podido guardar la grabación.'); } };
   m.start(1000); $('grabar').classList.add('on'); $('cancelar').hidden = false; $('cerrar').hidden = true; $('g-t').textContent = 'Enviar'; avisa(''); $('g-r').textContent = '0:00';
   if (manos()) try { g.sordo = oido(flujo, g); } catch {}
   g.reloj = setInterval(() => { const s = (Date.now() - g.ini) / 1000; let t = reloj(s); if (s > MAX_MIN * 60) return para();
@@ -144,7 +171,7 @@ const para = () => { if (grab?.listo && grab.m.state !== 'inactive') grab.m.stop
 const envia = (id, f) => $(id).addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('button'); if (b.disabled) return; b.disabled = true; try { await f(); } catch (x) { avisa(x.message === 'CLAVE' ? 'Esa clave no es.' : 'Algo ha fallado. No se ha cambiado nada.'); } b.disabled = false; });
 envia('f-crear', async () => { if ($('c1').value !== $('c2').value) return avisa('Las dos claves no son iguales.'); avisa('Preparando…'); const { cofre, key: k } = await K.crear($('c1').value); await new Promise((s, n) => { const x = bd.transaction('cofre', 'readwrite'); x.objectStore('cofre').add(cofre, 'yo'); x.oncomplete = s; x.onabort = () => n(x.error); }); await entra(k); });
 envia('f-abrir', async () => { avisa('Abriendo…'); const c = $('c0').value; $('c0').value = ''; if (fallos > 2) await new Promise(s => setTimeout(s, Math.min(30, 2 ** (fallos - 2)) * 1000)); try { const k = await K.abrir(await lee('cofre', 'yo'), c); if (document.hidden) return avisa(''); await entra(k); } catch (x) { fallos++; throw x; } });
-envia('f-nota', async () => { const t = $('texto').value.trim(); if (!t || !key) return; const k = key; const n = { t: Date.now(), texto: t }, id = await guarda(k, n); if (key === k) { $('texto').value = ''; avisa('Guardado.'); if (llaves.claude) procesa(id, k, false, true); pon(id, n); } });
+envia('f-nota', async () => { const t = $('texto').value.trim(); if (!t || !key) return; const k = key; const n = { t: Date.now(), texto: t }, id = await guarda(k, n); if (key === k) { sesion.add(id); $('hist').open = false; $('texto').value = ''; avisa('Guardado.'); if (llaves.claude) procesa(id, k, false, true); pon(id, n); } });
 envia('f-cambiar', async () => { if ($('k1').value !== $('k2').value) return avisa('Las dos claves nuevas no son iguales.'); avisa('Cambiando…'); const c = await K.cambiar(await lee('cofre', 'yo'), $('k0').value, $('k1').value); await cambia(['cofre'], t => t('cofre').put(c, 'yo')); for (const i of ['k0', 'k1', 'k2']) $(i).value = ''; avisa('Clave cambiada. Las copias antiguas siguen con la clave de antes.'); });
 const pintaLlaves = () => { $('estado-llaves').textContent = 'Claude: ' + (llaves.claude ? 'puesta' : 'falta') + ' · Google: ' + (llaves.google ? 'puesta' : 'falta'); };
 envia('f-llaves', async () => { const k = key, l = { ...llaves }, c = $('l-claude').value.trim(), g = $('l-google').value.trim(); if (!k || (!c && !g)) return; if (c && !c.startsWith('sk-ant-')) return avisa('La clave de Claude empieza por sk-ant-. Revisa que no estén cambiadas.'); if (g.startsWith('sk-ant-')) return avisa('Esa es la de Claude: va en la otra casilla.');

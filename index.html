@@ -18,8 +18,10 @@
 <button id="grabar"><span id="g-t">Hablar</span><span id="g-r"></span></button>
 <button id="cancelar" hidden>Cancelar</button>
 <details><summary>Prefiero escribir</summary><form id="f-nota"><label for="texto">Escribe aquí</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Enviar</button></form></details>
-<section id="temas" hidden><h2>Lo que me preocupa</h2><div id="temas-l"></div></section>
 <div id="lista"></div>
+<details id="hist"><summary>Historial</summary><p id="hist-vacio" hidden>Todavía no hay nada guardado.</p>
+<details id="temas" hidden><summary>Asuntos que sigo</summary><div id="temas-l"></div></details>
+<div id="dias"></div><div id="hist-todo"></div></details>
 <details><summary>Ajustes</summary><label class="fila"><input id="manos" type="checkbox"> Manos libres: enviar cuando me callo y seguir la charla</label><button id="exportar">Guardar una copia cifrada</button>
 <form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto y los asuntos que sigues) para contestarte. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
 <label for="l-claude">Clave de Claude</label><input id="l-claude" type="password" autocomplete="off" placeholder="sk-ant-…"><label for="l-google">Clave de Google</label><input id="l-google" type="password" autocomplete="off"><button>Guardar claves</button><button type="button" id="quita-llaves">Quitar las claves</button></form>

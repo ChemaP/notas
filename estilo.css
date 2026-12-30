@@ -20,4 +20,6 @@ article details{margin-top:4px}article summary{color:#c9bbe0;font-size:15px}
 #cancelar{width:100%}
 #pasos{list-style:none;display:flex;gap:8px;margin:12px 0 10px;padding:0}#pasos li{flex:1;text-align:center;font-size:.85rem;padding:6px 4px;border-top:3px solid #4a3f6b;color:#a99fc7}#pasos .ahora{border-color:#ffcba4;color:#fff}#pasos .hecho{border-color:#8f7fc0}#pide{text-align:center;font-size:1.15rem;margin:0 0 12px}
 a.medita{display:block;margin:12px 0;padding:14px;border-radius:12px;background:#ffcba4;color:#1b1530;text-align:center;text-decoration:none;font-weight:600}
+#hist details{margin-top:0;border-top:1px solid #4a3c6b}#hist article{padding-left:12px}#hist article details{border:0}.dia>summary::first-letter{text-transform:uppercase}
+.confirma{border:1px solid #ff7f6b;border-radius:12px;padding:12px 14px;margin:12px 0}.confirma .si{background:#ff7f6b;color:#2b1a1a;border:0;font-weight:700}
 .tema{border:1px solid #4a3f6b;border-radius:12px;padding:12px 14px;margin:10px 0}.tema p{margin:0 0 4px}.tema button{margin-right:8px}.tema small{display:block;color:#a99fc7;margin-bottom:8px}
