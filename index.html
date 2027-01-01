@@ -19,12 +19,18 @@
 <button id="cancelar" hidden>Cancelar</button>
 <details><summary>Prefiero escribir</summary><form id="f-nota"><label for="texto">Escribe aquí</label><textarea id="texto" rows="3" autocomplete="off" spellcheck="false"></textarea><button>Enviar</button></form></details>
 <div id="lista"></div>
-<details id="hist"><summary>Historial</summary><p id="hist-vacio" hidden>Todavía no hay nada guardado.</p>
-<details id="temas" hidden><summary>Asuntos que sigo</summary><div id="temas-l"></div></details>
-<div id="dias"></div><div id="hist-todo"></div></details>
+<button id="a-camino">Mi camino</button>
 <details><summary>Ajustes</summary><label class="fila"><input id="manos" type="checkbox"> Manos libres: enviar cuando me callo y seguir la charla</label><button id="exportar">Guardar una copia cifrada</button>
-<form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto y los asuntos que sigues) para contestarte. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
+<form id="f-llaves"><h2>Respuesta por voz</h2><p>Con tus claves, lo que cuentes se envía a Google (tu voz) y a Claude (el texto, los asuntos que sigues y los resúmenes de tus días) para contestarte y recordar. Contesta una inteligencia artificial, no un terapeuta. Sin claves, nada sale del móvil.</p><p id="estado-llaves"></p>
 <label for="l-claude">Clave de Claude</label><input id="l-claude" type="password" autocomplete="off" placeholder="sk-ant-…"><label for="l-google">Clave de Google</label><input id="l-google" type="password" autocomplete="off"><button>Guardar claves</button><button type="button" id="quita-llaves">Quitar las claves</button></form>
 <form id="f-cambiar"><label for="k0">Clave actual</label><input id="k0" type="password" autocomplete="off" required><label for="k1">Clave nueva</label><input id="k1" type="password" autocomplete="new-password" required minlength="8"><label for="k2">Repítela</label><input id="k2" type="password" autocomplete="new-password" required><button>Cambiar la clave</button></form></details></section>
+<section id="p-pide" hidden><header><h1>Mi camino</h1><button id="no-pide">Volver</button></header>
+<form id="f-camino"><label for="c9">Escribe tu clave otra vez para leer tu diario</label><input id="c9" type="password" autocomplete="off" required><button class="p">Entrar</button></form></section>
+<section id="p-camino" hidden><header><h1>Mi camino</h1><button id="deja-camino">Cerrar</button></header>
+<p id="c-estado" role="status"></p>
+<div id="semana" hidden><h2>Cómo va la semana</h2><p id="semana-t"></p></div>
+<details id="temas" hidden><summary>Asuntos que sigo</summary><div id="temas-l"></div></details>
+<h2>Historial de días</h2><p id="hist-vacio" hidden>Todavía no hay nada guardado.</p>
+<div id="dias"></div><div id="hist-todo"></div></section>
 <p id="aviso" role="status"></p></main>
 <script type="module" src="app.js"></script></body></html>
